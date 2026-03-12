@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pizza-Verkauf Tracker</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #ffafbd, #ffc3a0);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .card {
+            width: min(420px, 100%);
+            border-radius: 20px;
+            background: #fff;
+            padding: 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+        }
+        h1 {
+            font-size: 28px;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 24px;
+        }
+        .inventory {
+            display: grid;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .pizza-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            border-radius: 12px;
+            background: #f6f8fb;
+            border-left: 5px solid #ffafbd;
+        }
+        .pizza-row span.name {
+            font-weight: 600;
+            color: #333;
+        }
+        .pizza-row span.count {
+            font-size: 26px;
+            font-weight: 700;
+            color: #ff6b6b;
+        }
+        .pizza-row span.count.low {
+            color: #ffb347;
+        }
+        .pizza-row span.count.none {
+            color: #a0aec0;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        select,
+        button {
+            font-size: 16px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: none;
+        }
+        select {
+            background: #f6f8fb;
+        }
+        button {
+            background: linear-gradient(135deg, #ff6b6b, #ffcc70);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 150ms ease, box-shadow 150ms ease;
+        }
+        button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 30px rgba(255, 107, 107, 0.35);
+        }
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .message {
+            margin-top: 20px;
+            min-height: 54px;
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-weight: 600;
+        }
+        .message.ok {
+            background: #e6fffa;
+            color: #047857;
+        }
+        .message.warn {
+            background: #fff7ed;
+            color: #c2410c;
+        }
+        .message.error {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .totals {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 16px;
+            color: #555;
+        }
+        .totals strong {
+            font-size: 20px;
+            color: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Pizza-Verkauf</h1>
+        <p class="subtitle">Bestand & Verkaufstracker</p>
+
+        <div class="inventory" id="inventory"></div>
+
+        <div class="controls">
+            <select id="pizza-select">
+                <option value="cheese">🧀 Käsepizza</option>
+                <option value="pepperoni">🌶️ Peperoni-Pizza</option>
+                <option value="mushroom">🍄 Pilz-Pizza</option>
+                <option value="deluxe">👑 Deluxe-Pizza</option>
+            </select>
+            <button id="sell-btn">Pizza verkaufen</button>
+        </div>
+
+        <div class="message ok" id="message">Wähle eine Pizza und starte den Verkauf!</div>
+        <div class="totals">Insgesamt verkauft: <strong id="sold-count">0</strong></div>
+    </div>
+
+    <script>
+        const inventory = {
+            cheese: { label: '🧀 Käse', stock: 15 },
+            pepperoni: { label: '🌶️ Peperoni', stock: 18 },
+            mushroom: { label: '🍄 Pilz', stock: 10 },
+            deluxe: { label: '👑 Deluxe', stock: 10 }
+        };
+
+        let totalSold = 0;
+
+        const elements = {
+            inventory: document.getElementById('inventory'),
+            select: document.getElementById('pizza-select'),
+            button: document.getElementById('sell-btn'),
+            message: document.getElementById('message'),
+            soldCount: document.getElementById('sold-count')
+        };
+
+        function renderInventory() {
+            elements.inventory.innerHTML = '';
+            Object.entries(inventory).forEach(([key, item]) => {
+                const row = document.createElement('div');
+                row.className = 'pizza-row';
+
+                const name = document.createElement('span');
+                name.className = 'name';
+                name.textContent = item.label;
+
+                const count = document.createElement('span');
+                count.className = 'count';
+                count.textContent = item.stock;
+                if (item.stock === 0) count.classList.add('none');
+                else if (item.stock <= 3) count.classList.add('low');
+
+                row.appendChild(name);
+                row.appendChild(count);
+                elements.inventory.appendChild(row);
+            });
+        }
+
+        function updateTotals() {
+            elements.soldCount.textContent = totalSold;
+        }
+
+        function updateMessage(type, text) {
+            elements.message.className = `message ${type}`;
+            elements.message.textContent = text;
+        }
+
+        function checkAllSoldOut() {
+            return Object.values(inventory).every(item => item.stock === 0);
+        }
+
+        function handleSell() {
+            const type = elements.select.value;
+            const pizza = inventory[type];
+
+            if (!pizza) return;
+
+            if (pizza.stock <= 0) {
+                updateMessage('error', `${pizza.label} ist ausverkauft. Wähle eine andere Sorte.`);
+                return;
+            }
+
+            pizza.stock -= 1;
+            totalSold += 1;
+            renderInventory();
+            updateTotals();
+
+            if (pizza.stock === 0) {
+                updateMessage('warn', `${pizza.label}: Letzte Pizza verkauft!`);
+            } else if (pizza.stock <= 3) {
+                updateMessage('warn', `${pizza.label}: Nur noch ${pizza.stock} Stück übrig.`);
+            } else {
+                updateMessage('ok', `${pizza.label} erfolgreich verkauft. Noch ${pizza.stock} auf Lager.`);
+            }
+
+            if (checkAllSoldOut()) {
+                elements.button.disabled = true;
+                updateMessage('error', 'Alles ausverkauft! 🎉');
+            }
+        }
+
+        elements.button.addEventListener('click', handleSell);
+
+        renderInventory();
+        updateTotals();
+    </script>
+</body>
+</html>
